@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import WujieReact from 'wujie-react'
 import { NOCOBASE_APP_NAME, NOCOBASE_PAGES } from './config/nocobasePages'
@@ -22,22 +22,26 @@ WujieReact.setupApp({
 
 export default function WujieReactNocobase() {
   const { pathname } = useLocation()
+  const page = NOCOBASE_PAGES.find((item) => item.path === pathname) ?? NOCOBASE_PAGES[0]
+  const embedPath = new URL(page.url).pathname
+  const [initialUrl] = useState(() => withToken(page.url))
+  const activeEmbedPathRef = useRef(embedPath)
 
-  const url = useMemo(() => {
-    const page = NOCOBASE_PAGES.find((item) => item.path === pathname)
-    return withToken(page?.url ?? NOCOBASE_PAGES[0].url)
-  }, [pathname])
+  useEffect(() => {
+    if (activeEmbedPathRef.current === embedPath) return
 
-  return (
-    <WujieReact
-      key={url}
-      width="100%"
-      height="100%"
-      name={NOCOBASE_APP_NAME}
-      url={url}
-      fetch={credentialsFetch}
-      attrs={{ src: `${window.location.origin}/empty.html` }}
-      sync={true}
-    />
-  )
+    WujieReact.bus.$emit('wujie:embed-navigate', embedPath)
+    activeEmbedPathRef.current = embedPath
+  }, [embedPath])
+
+  const wujieProps = {
+    width: '100%',
+    height: '100%',
+    name: NOCOBASE_APP_NAME,
+    url: initialUrl,
+    fetch: credentialsFetch,
+    attrs: { src: `${window.location.origin}/empty.html` },
+  }
+
+  return <WujieReact {...wujieProps} />
 }
